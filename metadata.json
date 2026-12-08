@@ -1,0 +1,6 @@
+{
+  "name": "Git X",
+  "description": "Gerenciador unificado de arquivos na nuvem, hospedagem instantânea e repositórios GitHub com sincronização em tempo real via WebSocket e Google Cloud.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

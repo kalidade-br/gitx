@@ -1,0 +1,171 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private owner profile storing user handle and account metadata.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "username": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-z0-9._-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "createdAt", "updatedAt"]
+    },
+    "SavedGithubRepo": {
+      "title": "SavedGithubRepo",
+      "description": "GitHub repository shortcut saved in the user's Google account (works without a PAT for public repos).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "fullName": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "defaultBranch": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 300 },
+        "language": { "type": "string", "maxLength": 60 },
+        "isPrivate": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "fullName", "name", "defaultBranch", "isPrivate", "updatedAt"]
+    },
+    "UserGithubKey": {
+      "title": "UserGithubKey",
+      "description": "Owner-only persisted GitHub Personal Access Token.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "token": { "type": "string", "minLength": 10, "maxLength": 300 },
+        "login": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "token", "login", "updatedAt"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Cloud file workspace project that can be private or published as a live hosted site.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerUsername": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-zA-Z0-9.-]+$" },
+        "description": { "type": "string", "maxLength": 300 },
+        "isPublic": { "type": "boolean" },
+        "sourceRepo": { "type": "string", "maxLength": 160 },
+        "fileCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "ownerUsername", "name", "isPublic", "createdAt", "updatedAt"]
+    },
+    "ProjectFile": {
+      "title": "ProjectFile",
+      "description": "A file or directory node inside a Project.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "path": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "kind": { "type": "string", "enum": ["f", "d"] },
+        "content": { "type": "string", "maxLength": 950000 },
+        "size": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "projectId", "ownerId", "path", "kind", "content", "size", "updatedAt"]
+    },
+    "StaticSite": {
+      "title": "StaticSite",
+      "description": "Git X Pages static site deployment bound to a GitHub repository.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-zA-Z0-9.-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "repo": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "branch": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "sourcePath": { "type": "string", "maxLength": 200 },
+        "lastCommitSha": { "type": "string", "maxLength": 64 },
+        "fileCount": { "type": "number" },
+        "byteCount": { "type": "number" },
+        "isPublic": { "type": "boolean" },
+        "autoDeploy": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "ownerId", "repo", "branch", "isPublic", "autoDeploy", "createdAt", "updatedAt"]
+    },
+    "StaticSiteFile": {
+      "title": "StaticSiteFile",
+      "description": "Published static asset for a Git X Pages site.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-zA-Z0-9.-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "path": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "content": { "type": "string", "maxLength": 950000 },
+        "encoding": { "type": "string", "enum": ["utf8", "base64"] },
+        "mime": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "size": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "slug", "ownerId", "path", "content", "encoding", "mime", "size", "updatedAt"]
+    },
+    "DeploymentLog": {
+      "title": "DeploymentLog",
+      "description": "Deployment history entry for a StaticSite.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-zA-Z0-9.-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "status": { "type": "string", "enum": ["running", "success", "failure"] },
+        "sha": { "type": "string", "maxLength": 64 },
+        "fileCount": { "type": "number" },
+        "byteCount": { "type": "number" },
+        "durationMs": { "type": "number" },
+        "message": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "slug", "ownerId", "status", "message", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile isolated to owner."
+    },
+    "/users/{userId}/savedRepos/{repoId}": {
+      "schema": { "$ref": "#/entities/SavedGithubRepo" },
+      "description": "Saved GitHub repositories linked to the user's Google account."
+    },
+    "/githubKeys/{userId}": {
+      "schema": { "$ref": "#/entities/UserGithubKey" },
+      "description": "Owner-only stored GitHub Personal Access Token."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Cloud workspace projects owned by users, optionally public."
+    },
+    "/projects/{projectId}/files/{fileId}": {
+      "schema": { "$ref": "#/entities/ProjectFile" },
+      "description": "Files and directories within a project."
+    },
+    "/sites/{slug}": {
+      "schema": { "$ref": "#/entities/StaticSite" },
+      "description": "Git X Pages static site definitions."
+    },
+    "/sites/{slug}/files/{fileId}": {
+      "schema": { "$ref": "#/entities/StaticSiteFile" },
+      "description": "Published static files for a Git X Pages site."
+    },
+    "/sites/{slug}/deployments/{deploymentId}": {
+      "schema": { "$ref": "#/entities/DeploymentLog" },
+      "description": "Deployment history logs for a Git X Pages site."
+    }
+  }
+}

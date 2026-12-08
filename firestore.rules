@@ -1,0 +1,381 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isValidSlug(slug) {
+      return slug is string && slug.size() >= 2 && slug.size() <= 80 && slug.matches('^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$') && !slug.matches('.*\\.\\..*');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Validation Blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'username', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'username', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && data.username is string && data.username.size() >= 2 && data.username.size() <= 40
+        && data.username.matches('^[a-z0-9._-]+$')
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80))
+        && (!('email' in data) || (data.email is string && data.email.size() <= 254))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedGithubRepo(data, repoId, userId) {
+      return data.keys().hasAll(['id', 'uid', 'fullName', 'name', 'defaultBranch', 'isPrivate', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'uid', 'fullName', 'name', 'defaultBranch', 'description', 'language', 'isPrivate', 'updatedAt'])
+        && data.id is string && data.id == repoId && isValidId(data.id)
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && data.fullName is string && data.fullName.size() >= 3 && data.fullName.size() <= 160
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.defaultBranch is string && data.defaultBranch.size() >= 1 && data.defaultBranch.size() <= 100
+        && (!('description' in data) || (data.description is string && data.description.size() <= 300))
+        && (!('language' in data) || (data.language is string && data.language.size() <= 60))
+        && data.isPrivate is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGithubKey(data, userId) {
+      return data.keys().hasAll(['uid', 'token', 'login', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'token', 'login', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && data.token is string && data.token.size() >= 10 && data.token.size() <= 300
+        && data.login is string && data.login.size() >= 1 && data.login.size() <= 100
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data, projectId) {
+      return data.keys().hasAll(['id', 'ownerId', 'ownerUsername', 'name', 'isPublic', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'ownerUsername', 'name', 'slug', 'description', 'isPublic', 'sourceRepo', 'fileCount', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == projectId && isValidId(data.id)
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerUsername is string && data.ownerUsername.size() >= 1 && data.ownerUsername.size() <= 40
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && (!('slug' in data) || isValidSlug(data.slug))
+        && (!('description' in data) || (data.description is string && data.description.size() <= 300))
+        && data.isPublic is bool
+        && (!('sourceRepo' in data) || (data.sourceRepo is string && data.sourceRepo.size() <= 160))
+        && (!('fileCount' in data) || (data.fileCount is number && data.fileCount >= 0 && data.fileCount <= 100000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProjectFile(data, fileId, projectId) {
+      return data.keys().hasAll(['id', 'projectId', 'ownerId', 'path', 'kind', 'content', 'size', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'projectId', 'ownerId', 'path', 'kind', 'content', 'size', 'updatedAt'])
+        && data.id is string && data.id == fileId && isValidId(data.id)
+        && data.projectId is string && data.projectId == projectId && isValidId(data.projectId)
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.path is string && data.path.size() >= 1 && data.path.size() <= 500
+        && (data.kind == 'f' || data.kind == 'd')
+        && data.content is string && data.content.size() <= 950000
+        && data.size is number && data.size >= 0 && data.size <= 950000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStaticSite(data, slug) {
+      return data.keys().hasAll(['slug', 'ownerId', 'repo', 'branch', 'isPublic', 'autoDeploy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['slug', 'ownerId', 'repo', 'branch', 'sourcePath', 'lastCommitSha', 'fileCount', 'byteCount', 'isPublic', 'autoDeploy', 'createdAt', 'updatedAt'])
+        && data.slug is string && data.slug == slug && isValidSlug(data.slug)
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.repo is string && data.repo.size() >= 3 && data.repo.size() <= 160
+        && data.branch is string && data.branch.size() >= 1 && data.branch.size() <= 100
+        && (!('sourcePath' in data) || (data.sourcePath is string && data.sourcePath.size() <= 200))
+        && (!('lastCommitSha' in data) || (data.lastCommitSha is string && data.lastCommitSha.size() <= 64))
+        && (!('fileCount' in data) || (data.fileCount is number && data.fileCount >= 0 && data.fileCount <= 100000))
+        && (!('byteCount' in data) || (data.byteCount is number && data.byteCount >= 0 && data.byteCount <= 500000000))
+        && data.isPublic is bool
+        && data.autoDeploy is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStaticSiteFile(data, fileId, slug) {
+      return data.keys().hasAll(['id', 'slug', 'ownerId', 'path', 'content', 'encoding', 'mime', 'size', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'slug', 'ownerId', 'path', 'content', 'encoding', 'mime', 'size', 'updatedAt'])
+        && data.id is string && data.id == fileId && isValidId(data.id)
+        && data.slug is string && data.slug == slug && isValidSlug(data.slug)
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.path is string && data.path.size() >= 1 && data.path.size() <= 500
+        && data.content is string && data.content.size() <= 950000
+        && (data.encoding == 'utf8' || data.encoding == 'base64')
+        && data.mime is string && data.mime.size() >= 1 && data.mime.size() <= 120
+        && data.size is number && data.size >= 0 && data.size <= 950000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDeploymentLog(data, deploymentId, slug) {
+      return data.keys().hasAll(['id', 'slug', 'ownerId', 'status', 'message', 'createdAt'])
+        && data.keys().hasOnly(['id', 'slug', 'ownerId', 'status', 'sha', 'fileCount', 'byteCount', 'durationMs', 'message', 'createdAt'])
+        && data.id is string && data.id == deploymentId && isValidId(data.id)
+        && data.slug is string && data.slug == slug && isValidSlug(data.slug)
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && (data.status == 'running' || data.status == 'success' || data.status == 'failure')
+        && (!('sha' in data) || (data.sha is string && data.sha.size() <= 64))
+        && (!('fileCount' in data) || (data.fileCount is number && data.fileCount >= 0 && data.fileCount <= 100000))
+        && (!('byteCount' in data) || (data.byteCount is number && data.byteCount >= 0 && data.byteCount <= 500000000))
+        && (!('durationMs' in data) || (data.durationMs is number && data.durationMs >= 0 && data.durationMs <= 3600000))
+        && data.message is string && data.message.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    // Connection probe
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Private user profiles (PII isolated)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['username', 'displayName', 'email', 'updatedAt']);
+      allow delete: if isValidId(userId) && isVerified() && isOwner(userId);
+
+      // Saved GitHub Repos (Master Gate: owner-only under userId)
+      match /savedRepos/{repoId} {
+        allow get: if isValidId(userId) && isValidId(repoId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(repoId)
+          && isVerified()
+          && isOwner(userId)
+          && isValidSavedGithubRepo(incoming(), repoId, userId)
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId) && isValidId(repoId)
+          && isVerified()
+          && isOwner(userId)
+          && isValidSavedGithubRepo(incoming(), repoId, userId)
+          && incoming().id == existing().id
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'name', 'defaultBranch', 'description', 'language', 'isPrivate', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(repoId) && isVerified() && isOwner(userId);
+      }
+    }
+
+    // Owner-only GitHub PAT storage
+    match /githubKeys/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && isValidGithubKey(incoming(), userId)
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && isValidGithubKey(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['token', 'login', 'updatedAt']);
+      allow delete: if isValidId(userId) && isVerified() && isOwner(userId);
+    }
+
+    // Cloud Workspace Projects
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId)
+        && (resource == null || existing().isPublic == true || isOwner(existing().ownerId));
+      allow list: if resource.data.isPublic == true
+        || (isSignedIn() && resource.data.ownerId == request.auth.uid);
+      allow create: if isValidId(projectId)
+        && isVerified()
+        && isValidProject(incoming(), projectId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(projectId)
+        && isVerified()
+        && isOwner(existing().ownerId)
+        && isValidProject(incoming(), projectId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'slug', 'description', 'isPublic', 'ownerUsername', 'sourceRepo', 'fileCount', 'updatedAt']);
+      allow delete: if isValidId(projectId)
+        && isVerified()
+        && resource != null
+        && isOwner(existing().ownerId);
+
+      // Project Files (Master Gate)
+      match /files/{fileId} {
+        allow get: if isValidId(projectId) && isValidId(fileId)
+          && exists(/databases/$(database)/documents/projects/$(projectId))
+          && (
+            get(/databases/$(database)/documents/projects/$(projectId)).data.isPublic == true
+            || isOwner(get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId)
+          );
+        allow list: if isValidId(projectId)
+          && exists(/databases/$(database)/documents/projects/$(projectId))
+          && (
+            get(/databases/$(database)/documents/projects/$(projectId)).data.isPublic == true
+            || isOwner(get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId)
+          );
+        allow create: if isValidId(projectId) && isValidId(fileId)
+          && isVerified()
+          && isValidProjectFile(incoming(), fileId, projectId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/projects/$(projectId))
+          && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+        allow update: if isValidId(projectId) && isValidId(fileId)
+          && isVerified()
+          && isValidProjectFile(incoming(), fileId, projectId)
+          && incoming().id == existing().id
+          && incoming().projectId == existing().projectId
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['path', 'kind', 'content', 'size', 'updatedAt'])
+          && exists(/databases/$(database)/documents/projects/$(projectId))
+          && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+        allow delete: if isValidId(projectId) && isValidId(fileId)
+          && isVerified()
+          && exists(/databases/$(database)/documents/projects/$(projectId))
+          && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+      }
+    }
+
+    // Git X Pages Static Sites
+    match /sites/{slug} {
+      allow get: if isValidSlug(slug)
+        && (resource == null || existing().isPublic == true || isOwner(existing().ownerId));
+      allow list: if resource.data.isPublic == true
+        || (isSignedIn() && resource.data.ownerId == request.auth.uid);
+      allow create: if isValidSlug(slug)
+        && isVerified()
+        && isValidStaticSite(incoming(), slug)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidSlug(slug)
+        && isVerified()
+        && isOwner(existing().ownerId)
+        && isValidStaticSite(incoming(), slug)
+        && incoming().slug == existing().slug
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['branch', 'sourcePath', 'lastCommitSha', 'fileCount', 'byteCount', 'isPublic', 'autoDeploy', 'updatedAt']);
+      allow delete: if isValidSlug(slug)
+        && isVerified()
+        && isOwner(existing().ownerId);
+
+      // Static Site Files (Master Gate)
+      match /files/{fileId} {
+        allow get: if isValidSlug(slug) && isValidId(fileId)
+          && exists(/databases/$(database)/documents/sites/$(slug))
+          && (
+            get(/databases/$(database)/documents/sites/$(slug)).data.isPublic == true
+            || isOwner(get(/databases/$(database)/documents/sites/$(slug)).data.ownerId)
+          );
+        allow list: if isValidSlug(slug)
+          && exists(/databases/$(database)/documents/sites/$(slug))
+          && (
+            get(/databases/$(database)/documents/sites/$(slug)).data.isPublic == true
+            || isOwner(get(/databases/$(database)/documents/sites/$(slug)).data.ownerId)
+          );
+        allow create: if isValidSlug(slug) && isValidId(fileId)
+          && isVerified()
+          && isValidStaticSiteFile(incoming(), fileId, slug)
+          && incoming().ownerId == request.auth.uid
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/sites/$(slug))
+          && get(/databases/$(database)/documents/sites/$(slug)).data.ownerId == request.auth.uid;
+        allow update: if isValidSlug(slug) && isValidId(fileId)
+          && isVerified()
+          && isValidStaticSiteFile(incoming(), fileId, slug)
+          && incoming().id == existing().id
+          && incoming().slug == existing().slug
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['path', 'content', 'encoding', 'mime', 'size', 'updatedAt'])
+          && exists(/databases/$(database)/documents/sites/$(slug))
+          && get(/databases/$(database)/documents/sites/$(slug)).data.ownerId == request.auth.uid;
+        allow delete: if isValidSlug(slug) && isValidId(fileId)
+          && isVerified()
+          && exists(/databases/$(database)/documents/sites/$(slug))
+          && get(/databases/$(database)/documents/sites/$(slug)).data.ownerId == request.auth.uid;
+      }
+
+      // Deployment Logs (Master Gate + Terminal State Lock)
+      match /deployments/{deploymentId} {
+        allow get: if isValidSlug(slug) && isValidId(deploymentId)
+          && exists(/databases/$(database)/documents/sites/$(slug))
+          && (
+            get(/databases/$(database)/documents/sites/$(slug)).data.isPublic == true
+            || isOwner(get(/databases/$(database)/documents/sites/$(slug)).data.ownerId)
+          );
+        allow list: if isValidSlug(slug)
+          && exists(/databases/$(database)/documents/sites/$(slug))
+          && (
+            get(/databases/$(database)/documents/sites/$(slug)).data.isPublic == true
+            || isOwner(get(/databases/$(database)/documents/sites/$(slug)).data.ownerId)
+          );
+        allow create: if isValidSlug(slug) && isValidId(deploymentId)
+          && isVerified()
+          && isValidDeploymentLog(incoming(), deploymentId, slug)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/sites/$(slug))
+          && get(/databases/$(database)/documents/sites/$(slug)).data.ownerId == request.auth.uid;
+        allow update: if isValidSlug(slug) && isValidId(deploymentId)
+          && isVerified()
+          && existing().status == 'running'
+          && isValidDeploymentLog(incoming(), deploymentId, slug)
+          && incoming().id == existing().id
+          && incoming().slug == existing().slug
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'sha', 'fileCount', 'byteCount', 'durationMs', 'message'])
+          && exists(/databases/$(database)/documents/sites/$(slug))
+          && get(/databases/$(database)/documents/sites/$(slug)).data.ownerId == request.auth.uid;
+        allow delete: if isValidSlug(slug) && isValidId(deploymentId)
+          && isVerified()
+          && exists(/databases/$(database)/documents/sites/$(slug))
+          && get(/databases/$(database)/documents/sites/$(slug)).data.ownerId == request.auth.uid;
+      }
+    }
+  }
+}
